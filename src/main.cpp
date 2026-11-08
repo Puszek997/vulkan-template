@@ -530,34 +530,34 @@ private:
 
                 m_swapchain_surface_format2_khr = surface_format_it != surface_formats.end() ? *surface_format_it : surface_formats.front();
             })
-            .and_then(
-                std::bind_front<GET_SURFACE_CAPABILITIES2_KHR>(&m_physical_device, physical_device_surface_info2_khr)
-            )
-            .transform([this] [[nodiscard]] (const vk::SurfaceCapabilities2KHR& surface_capabilities2_khr) noexcept -> vk::SurfaceCapabilities2KHR {
-                if (surface_capabilities2_khr.surfaceCapabilities.currentExtent.width != std::numeric_limits<std::uint32_t>::max()) {
-                    m_swapchain_extent = surface_capabilities2_khr.surfaceCapabilities.currentExtent;
+            .and_then(std::bind_front<GET_SURFACE_CAPABILITIES2_KHR>(&m_physical_device, physical_device_surface_info2_khr))
+            .transform(
+                [this] [[nodiscard]] (const vk::SurfaceCapabilities2KHR& surface_capabilities2_khr) noexcept -> vk::SurfaceCapabilities2KHR {
+                    if (surface_capabilities2_khr.surfaceCapabilities.currentExtent.width != std::numeric_limits<std::uint32_t>::max()) {
+                        m_swapchain_extent = surface_capabilities2_khr.surfaceCapabilities.currentExtent;
+                        return surface_capabilities2_khr;
+                    }
+
+                    std::int32_t width { 0 };
+                    std::int32_t height { 0 };
+                    glfwGetFramebufferSize(m_window, &width, &height);
+
+                    m_swapchain_extent = {
+                        .width = std::ranges::clamp(
+                            static_cast<std::uint32_t>(width),
+                            surface_capabilities2_khr.surfaceCapabilities.minImageExtent.width,
+                            surface_capabilities2_khr.surfaceCapabilities.maxImageExtent.width
+                        ),
+                        .height = std::ranges::clamp(
+                            static_cast<std::uint32_t>(height),
+                            surface_capabilities2_khr.surfaceCapabilities.minImageExtent.height,
+                            surface_capabilities2_khr.surfaceCapabilities.maxImageExtent.height
+                        ),
+                    };
+
                     return surface_capabilities2_khr;
                 }
-
-                std::int32_t width { 0 };
-                std::int32_t height { 0 };
-                glfwGetFramebufferSize(m_window, &width, &height);
-
-                m_swapchain_extent = {
-                    .width = std::ranges::clamp(
-                        static_cast<std::uint32_t>(width),
-                        surface_capabilities2_khr.surfaceCapabilities.minImageExtent.width,
-                        surface_capabilities2_khr.surfaceCapabilities.maxImageExtent.width
-                    ),
-                    .height = std::ranges::clamp(
-                        static_cast<std::uint32_t>(height),
-                        surface_capabilities2_khr.surfaceCapabilities.minImageExtent.height,
-                        surface_capabilities2_khr.surfaceCapabilities.maxImageExtent.height
-                    ),
-                };
-
-                return surface_capabilities2_khr;
-            })
+            )
             .and_then(
                 [this] [[nodiscard]] (
                     const vk::SurfaceCapabilities2KHR& surface_capabilities2_khr
@@ -588,27 +588,29 @@ private:
                         );
                 }
             )
-            .and_then([this] [[nodiscard]] (const SwapchainProperties& swapchain_properties) noexcept -> std::expected<void, vk::Result> {
-                const vk::SwapchainCreateInfoKHR swapchain_create_info {
-                    .surface = *m_surface,
-                    .minImageCount = std::get<std::uint32_t>(swapchain_properties),
-                    .imageFormat = m_swapchain_surface_format2_khr.surfaceFormat.format,
-                    .imageColorSpace = m_swapchain_surface_format2_khr.surfaceFormat.colorSpace,
-                    .imageExtent = m_swapchain_extent,
-                    .imageArrayLayers = 1,
-                    .imageUsage = vk::ImageUsageFlagBits::eColorAttachment,
-                    .imageSharingMode = vk::SharingMode::eExclusive,
-                    .preTransform = std::get<vk::SurfaceCapabilities2KHR>(swapchain_properties).surfaceCapabilities.currentTransform,
-                    .compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque,
-                    .presentMode = std::get<vk::PresentModeKHR>(swapchain_properties),
-                    .clipped = vk::True,
-                    .oldSwapchain = nullptr,
-                };
+            .and_then(
+                [this] [[nodiscard]] (const SwapchainProperties& swapchain_properties) noexcept -> std::expected<void, vk::Result> {
+                    const vk::SwapchainCreateInfoKHR swapchain_create_info {
+                        .surface = *m_surface,
+                        .minImageCount = std::get<std::uint32_t>(swapchain_properties),
+                        .imageFormat = m_swapchain_surface_format2_khr.surfaceFormat.format,
+                        .imageColorSpace = m_swapchain_surface_format2_khr.surfaceFormat.colorSpace,
+                        .imageExtent = m_swapchain_extent,
+                        .imageArrayLayers = 1,
+                        .imageUsage = vk::ImageUsageFlagBits::eColorAttachment,
+                        .imageSharingMode = vk::SharingMode::eExclusive,
+                        .preTransform = std::get<vk::SurfaceCapabilities2KHR>(swapchain_properties).surfaceCapabilities.currentTransform,
+                        .compositeAlpha = vk::CompositeAlphaFlagBitsKHR::eOpaque,
+                        .presentMode = std::get<vk::PresentModeKHR>(swapchain_properties),
+                        .clipped = vk::True,
+                        .oldSwapchain = nullptr,
+                    };
 
-                return m_device
-                    .createSwapchainKHR(swapchain_create_info)
-                    .transform(store_into(m_swapchain));
-            })
+                    return m_device
+                        .createSwapchainKHR(swapchain_create_info)
+                        .transform(store_into(m_swapchain));
+                }
+            )
             .and_then(std::bind_front<&vk::raii::SwapchainKHR::getImages>(&m_swapchain))
             .transform(store_into(m_swapchain_images))
             .transform_error(ApplicationError::to_error());
