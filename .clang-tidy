@@ -40,3 +40,4 @@ CheckOptions:
   readability-identifier-naming.StaticVariableCase: UPPER_CASE
   readability-identifier-naming.ConstexprVariableCase: UPPER_CASE
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  cppcoreguidelines-pro-bounds-avoid-unchecked-container-access: "::std::map;::std::unordered_map;::std::flat_map"
