@@ -1051,34 +1051,42 @@ private:
     // TODO: puszek_997 - fix this function
     [[nodiscard]] auto draw_frame() noexcept -> std::expected<void, ApplicationError>
     {
-        if (vk::Result result { m_device.waitForFences(*m_draw_fence, vk::True, std::numeric_limits<std::uint64_t>::max()) };
+        if (vk::Result result {
+                m_device.waitForFences(
+                    *m_in_flight_fences[m_frame_index],
+                    vk::True,
+                    std::numeric_limits<std::uint64_t>::max()
+                ),
+            };
             result != vk::Result::eSuccess) {
             return std::expected<void, ApplicationError> { std::unexpect, result };
         }
 
-        std::uint32_t image_index_top_level { 0 };
+        // czy to jets ok?
+        auto [acquire_next_image_result, image_index] {
+            m_swapchain.acquireNextImage(
+                std::numeric_limits<std::uint64_t>::max(),
+                m_present_complete_semaphores[m_frame_index],
+                nullptr
+            ),
+        };
+
+        if (acquire_next_image_result == vk::Result::eErrorOutOfDateKHR) {
+            return recreate_swapchain();
+        }
+
+        if (acquire_next_image_result != vk::Result::eSuccess && acquire_next_image_result != vk::Result::eSuboptimalKHR) {
+            return std::expected<void, ApplicationError> { std::unexpect, acquire_next_image_result };
+        }
+
+        static constexpr vk::CommandBufferResetFlags COMMAND_BUFFER_RESET_FLAGS { };
 
         return m_device
-            .resetFences(*m_draw_fence)
+            .resetFences(*m_in_flight_fences[m_frame_index])
+            .and_then(std::bind_front<&vk::raii::CommandBuffer::reset>(&m_command_buffers[m_frame_index], COMMAND_BUFFER_RESET_FLAGS))
             .transform_error(ApplicationError::to_error())
-            .and_then([this, &image_index_top_level] [[nodiscard]] noexcept -> std::expected<void, ApplicationError> {
-                // TODO: puszek_997 - czy ten result bedzie wgl handlowany?
-                auto [result, image_index] { m_swap_chain.acquireNextImage(
-                    std::numeric_limits<std::uint64_t>::max(),
-                    m_present_complete_semaphore,
-                    nullptr
-                ) };
-
-                image_index_top_level = image_index;
-
-                return record_command_buffer(image_index);
-            })
-            .and_then([this] [[nodiscard]] noexcept -> std::expected<void, ApplicationError> {
-                return m_queue
-                    .waitIdle()
-                    .transform_error(ApplicationError::to_error());
-            })
-            .and_then([this, &image_index_top_level] [[nodiscard]] noexcept -> std::expected<void, ApplicationError> {
+            .and_then(std::bind_front<&Application::record_command_buffer>(this, image_index))
+            .and_then([this, &image_index] [[nodiscard]] noexcept -> std::expected<void, ApplicationError> {
                 const vk::PipelineStageFlags wait_destination_stage_mask { vk::PipelineStageFlagBits::eColorAttachmentOutput };
                 const vk::SubmitInfo submit_info {
                     .waitSemaphoreCount = 1,
