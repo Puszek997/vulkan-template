@@ -848,7 +848,7 @@ private:
         const vk::CommandBufferAllocateInfo command_buffer_allocate_info {
             .commandPool = *m_command_pool,
             .level = vk::CommandBufferLevel::ePrimary,
-            .commandBufferCount = 1,
+            .commandBufferCount = MAX_FRAMES_IN_FLIGHT,
         };
 
         return m_device
