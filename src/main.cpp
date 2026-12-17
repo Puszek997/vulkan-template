@@ -506,7 +506,7 @@ private:
             >(&vk::raii::PhysicalDevice::getSurfaceCapabilities2KHR),
         };
 
-        using SwapchainProperties = std::tuple<std::uint32_t, vk::SurfaceCapabilities2KHR, vk::PresentModeKHR>;
+        using SwapchainProperties = std::tuple<vk::SurfaceCapabilities2KHR, std::uint32_t, vk::PresentModeKHR>;
 
         const vk::PhysicalDeviceSurfaceInfo2KHR physical_device_surface_info2_khr {
             .surface = *m_surface,
@@ -579,7 +579,7 @@ private:
                                 const std::vector<vk::PresentModeKHR>& present_modes
                             ) constexpr noexcept -> SwapchainProperties {
                                 return SwapchainProperties {
-                                    min_image_count, surface_capabilities2_khr,
+                                    surface_capabilities2_khr, min_image_count,
                                     std::ranges::contains(present_modes, vk::PresentModeKHR::eMailbox)
                                         ? vk::PresentModeKHR::eMailbox
                                         : vk::PresentModeKHR::eFifo
