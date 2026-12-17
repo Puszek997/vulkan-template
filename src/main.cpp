@@ -859,28 +859,52 @@ private:
 
     [[nodiscard]] auto create_synchronization_objects() noexcept -> std::expected<void, ApplicationError>
     {
-        static constexpr vk::SemaphoreCreateInfo SEMAPHORE_CREATE_INFO_COMPLETE_SEMAPHORE { };
+        for ([[maybe_unused]] const auto index : std::views::indices(std::ranges::size(m_swapchain_images))) {
+            static constexpr vk::SemaphoreCreateInfo SEMAPHORE_CREATE_INFO_RENDER_FINISHED_SEMAPHORE { };
+            if (
+                std::expected<void, ApplicationError> result {
+                    m_device
+                        .createSemaphore(SEMAPHORE_CREATE_INFO_RENDER_FINISHED_SEMAPHORE)
+                        .transform([this](vk::raii::Semaphore&& semaphore) noexcept -> void {
+                            m_render_finished_semaphores.emplace_back(std::move(semaphore));
+                        }) };
+                !result.has_value()
+            ) {
+                return result;
+            }
+        }
 
-        return m_device
-            .createSemaphore(SEMAPHORE_CREATE_INFO_COMPLETE_SEMAPHORE)
-            .transform(store_into(m_present_complete_semaphore))
-            .and_then([this] [[nodiscard]] noexcept -> std::expected<void, vk::Result> {
-                static constexpr vk::SemaphoreCreateInfo SEMAPHORE_CREATE_INFO_FINISHED_SEMAPHORE { };
+        for ([[maybe_unused]] const auto index : std::views::indices(MAX_FRAMES_IN_FLIGHT)) {
+            static constexpr vk::SemaphoreCreateInfo SEMAPHORE_CREATE_INFO_PRESENT_COMPLETE_SEMAPHORE { };
+            if (
+                std::expected<void, ApplicationError> result {
+                    m_device
+                        .createSemaphore(SEMAPHORE_CREATE_INFO_PRESENT_COMPLETE_SEMAPHORE)
+                        .transform([this](vk::raii::Semaphore&& semaphore) noexcept -> void {
+                            m_present_complete_semaphores.emplace_back(std::move(semaphore));
+                        }) };
+                !result.has_value()
+            ) {
+                return result;
+            }
 
-                return m_device
-                    .createSemaphore(SEMAPHORE_CREATE_INFO_FINISHED_SEMAPHORE)
-                    .transform(store_into(m_render_finished_semaphore));
-            })
-            .and_then([this] [[nodiscard]] noexcept -> std::expected<void, vk::Result> {
-                static constexpr vk::FenceCreateInfo FENCE_CREATE_INFO {
-                    .flags = vk::FenceCreateFlagBits::eSignaled,
-                };
+            static constexpr vk::FenceCreateInfo FENCE_CREATE_INFO {
+                .flags = vk::FenceCreateFlagBits::eSignaled,
+            };
+            if (
+                std::expected<void, ApplicationError> result {
+                    m_device
+                        .createFence(FENCE_CREATE_INFO)
+                        .transform([this](vk::raii::Fence&& fence) noexcept -> void {
+                            m_in_flight_fences.emplace_back(std::move(fence));
+                        }) };
+                !result.has_value()
+            ) {
+                return result;
+            }
+        }
 
-                return m_device
-                    .createFence(FENCE_CREATE_INFO)
-                    .transform(store_into(m_draw_fence));
-            })
-            .transform_error(ApplicationError::to_error());
+        return std::expected<void, ApplicationError> { std::in_place };
     }
 
     auto transition_image_layout(
