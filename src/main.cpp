@@ -817,7 +817,7 @@ private:
                         {
                             .viewMask = 0,
                             .colorAttachmentCount = 1,
-                            .pColorAttachmentFormats = &m_swap_chain_surface_format2_khr.surfaceFormat.format,
+                            .pColorAttachmentFormats = &m_swapchain_surface_format2_khr.surfaceFormat.format,
                             .depthAttachmentFormat = vk::Format::eUndefined,
                             .stencilAttachmentFormat = vk::Format::eUndefined,
                         },
