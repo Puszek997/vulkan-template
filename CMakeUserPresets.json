@@ -17,8 +17,7 @@
                 "CMAKE_CXX_COMPILER": "clang++",
                 "CMAKE_LINKER_TYPE": "LLD",
                 "CMAKE_CXX_FLAGS_DEBUG": "-g3",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "CMAKE_EXPERIMENTAL_CXX_IMPORT_STD": "f35a9ac6-8463-4d38-8eec-5d6008153e7d"
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
             }
         }
     ],
