@@ -10,3 +10,7 @@
 	path = third-party/glfw
 	url = git@github.com:glfw/glfw.git
     shallow = true
+[submodule "fmt"]
+	path = third-party/fmt
+	url = git@github.com:fmtlib/fmt.git
+    shallow = true
