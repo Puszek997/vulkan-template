@@ -304,6 +304,8 @@ set(
 )
 endif()
 
+set(FMT_MODULE ON)
+
 set(
     SLANG_MODULE_SOURCES
     shaders/shader.slang
