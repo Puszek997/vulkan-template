@@ -5,6 +5,7 @@
 
 import std;
 import vulkan;
+import fmt;
 
 template <typename... Ts>
     requires(std::same_as<std::remove_cvref_t<Ts>, Ts> && ...)
@@ -56,31 +57,6 @@ template <typename CharT>
     }
 }
 
-template <typename CharT>
-    requires CharType<CharT>
-struct std::formatter<std::monostate, CharT> {
-    [[nodiscard]] static constexpr auto parse(
-        const std::basic_format_parse_context<CharT>& context
-    ) noexcept -> std::basic_format_parse_context<CharT>::iterator
-    {
-        return context.begin();
-    }
-
-    // TODO: puszek_997 - add constexpr after P3391R2 is implemented
-    template <typename Out>
-    [[nodiscard]] static auto format(
-        [[maybe_unused]] const std::monostate& monostate,
-        std::basic_format_context<Out, CharT>& context
-    ) -> std::basic_format_context<Out, CharT>::iterator
-    {
-        return std::format_to(
-            context.out(),
-            widen<CharT>("{}", L"{}"),
-            widen<CharT>("monostate", L"monostate")
-        );
-    }
-};
-
 template <typename T>
 concept VkToStringable = requires(T&& value) {
     { vk::to_string(std::forward<T>(value)) } -> std::convertible_to<std::string>;
@@ -99,36 +75,6 @@ struct std::formatter<T, CharT> : public std::formatter<const CharT*, CharT> { /
         return std::formatter<const CharT*, CharT>::format(
             widen<CharT>(vk::to_string(value).data(), L"vk::to_string()"),
             context
-        );
-    }
-};
-
-template <typename... Ts, typename CharT>
-    requires CharType<CharT>
-struct std::formatter<std::variant<Ts...>, CharT> { // NOLINT(cert-dcl58-cpp, bugprone-std-namespace-modification)
-    [[nodiscard]] static constexpr auto parse(
-        const std::basic_format_parse_context<CharT>& context
-    ) noexcept -> std::basic_format_parse_context<CharT>::iterator
-    {
-        return context.begin();
-    }
-
-    // TODO: puszek_997 - add constexpr after P3391R2 is implemented
-    template <typename Out>
-    [[nodiscard]] static auto format(
-        const std::variant<Ts...>& variant,
-        std::basic_format_context<Out, CharT>& context
-    ) -> std::basic_format_context<Out, CharT>::iterator
-    {
-        return variant.visit(
-            // TODO: puszek_997 - add constexpr after P3391R2 is implemented
-            [&context]<typename T> [[nodiscard]] (T&& value) -> std::basic_format_context<Out, CharT>::iterator { // NOLINT(cppcoreguidelines-missing-std-forward)
-                return std::format_to(
-                    context.out(),
-                    widen<CharT>("variant({})", L"variant({})"),
-                    std::forward<T>(value)
-                );
-            }
         );
     }
 };
