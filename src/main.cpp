@@ -139,7 +139,7 @@ public:
 
 private:
     // TODO: puszek_997 - czy to napewno tutaj?
-    static constexpr std::uint32_t MAX_FRAMES_IN_FLIGHT { 2 };
+    static constexpr std::size_t MAX_FRAMES_IN_FLIGHT { 2 };
     static constexpr const char* APPLICATION_NAME { "Hello Triangle" };
     static constexpr std::uint32_t VULKAN_API_VERSION { vk::ApiVersion14 };
     static constexpr std::uint32_t WIDTH { 800 };
@@ -348,7 +348,9 @@ private:
                     for (const vk::raii::PhysicalDevice& physical_device : physical_devices) {
                         for (
                             const auto&& [index, queue_family_properties2] :
-                            physical_device.getQueueFamilyProperties2() | std::views::enumerate
+                            physical_device.getQueueFamilyProperties2()
+                                | std::views::as_const
+                                | std::views::enumerate
                         ) {
                             vk::Bool32 surface_support { vk::False };
                             if (std::expected<void, ApplicationError> result {
@@ -606,7 +608,7 @@ private:
         if (filesize_in_bytes == -1) {
             return std::expected<Vec, ApplicationError> { std::unexpect, Result::eErrorFileTellg };
         }
-        Vec buffer(static_cast<Vec::size_type>(static_cast<std::size_t>(filesize_in_bytes) / sizeof(T)));
+        Vec buffer(static_cast<std::size_t>(filesize_in_bytes) / sizeof(T));
 
         file.seekg(0, std::ios::beg);
         if (!file.good()) {
@@ -635,7 +637,7 @@ private:
             .and_then(std::bind_front<&Application::read_file<std::uint32_t>>(shader_path))
             .and_then([this] [[nodiscard]] (const std::vector<std::uint32_t>& shader_source) noexcept -> std::expected<void, ApplicationError> {
                 const vk::ShaderModuleCreateInfo shader_module_create_info {
-                    .codeSize = static_cast<std::size_t>(shader_source.size()) * sizeof(std::uint32_t),
+                    .codeSize = shader_source.size() * sizeof(std::uint32_t),
                     .pCode = shader_source.data(),
                 };
 
@@ -782,7 +784,7 @@ private:
         const vk::CommandBufferAllocateInfo command_buffer_allocate_info {
             .commandPool = *m_command_pool,
             .level = vk::CommandBufferLevel::ePrimary,
-            .commandBufferCount = MAX_FRAMES_IN_FLIGHT,
+            .commandBufferCount = static_cast<std::uint32_t>(MAX_FRAMES_IN_FLIGHT),
         };
 
         return m_device
@@ -793,7 +795,7 @@ private:
 
     [[nodiscard]] auto create_synchronization_objects() noexcept -> std::expected<void, ApplicationError>
     {
-        for ([[maybe_unused]] const auto index : std::views::indices(std::ranges::size(m_swapchain_images))) {
+        for (const auto _ : std::views::indices(std::ranges::size(m_swapchain_images))) {
             static constexpr vk::SemaphoreCreateInfo SEMAPHORE_CREATE_INFO_RENDER_FINISHED_SEMAPHORE { };
             if (
                 std::expected<void, ApplicationError> result {
@@ -810,7 +812,7 @@ private:
             }
         }
 
-        for ([[maybe_unused]] const auto index : std::views::indices(MAX_FRAMES_IN_FLIGHT)) {
+        for (const auto _ : std::views::indices(MAX_FRAMES_IN_FLIGHT)) {
             static constexpr vk::SemaphoreCreateInfo SEMAPHORE_CREATE_INFO_PRESENT_COMPLETE_SEMAPHORE { };
             if (
                 std::expected<void, ApplicationError> result {
@@ -1067,11 +1069,11 @@ private:
     vk::raii::Device m_device { nullptr };
     vk::raii::Queue m_queue { nullptr };
 
-    vk::SurfaceFormat2KHR m_swap_chain_surface_format2_khr { };
-    vk::Extent2D m_swap_chain_extent { };
-    vk::raii::SwapchainKHR m_swap_chain { nullptr };
-    std::vector<vk::Image> m_swap_chain_images;
-    std::vector<vk::raii::ImageView> m_swap_chain_image_views;
+    vk::SurfaceFormat2KHR m_swapchain_surface_format2_khr { };
+    vk::Extent2D m_swapchain_extent { };
+    vk::raii::SwapchainKHR m_swapchain { nullptr };
+    std::vector<vk::Image> m_swapchain_images;
+    std::vector<vk::raii::ImageView> m_swapchain_image_views;
 
     vk::raii::PipelineLayout m_pipeline_layout { nullptr };
     vk::raii::Pipeline m_graphics_pipeline { nullptr };
@@ -1079,13 +1081,15 @@ private:
     vk::raii::CommandPool m_command_pool { nullptr };
     std::vector<vk::raii::CommandBuffer> m_command_buffers;
 
-    vk::raii::Semaphore m_present_complete_semaphore { nullptr };
-    vk::raii::Semaphore m_render_finished_semaphore { nullptr };
-    vk::raii::Fence m_draw_fence { nullptr };
+    std::vector<vk::raii::Semaphore> m_render_finished_semaphores;
+    std::vector<vk::raii::Semaphore> m_present_complete_semaphores;
+    std::vector<vk::raii::Fence> m_in_flight_fences;
 
+    std::size_t m_frame_index { 0 };
     std::uint32_t m_queue_family_index { 0 };
     bool m_valid { false };
-    [[maybe_unused]] std::array<std::byte, 3> m_padding { };
+    bool m_framebuffer_resized { false };
+    [[maybe_unused]] std::array<std::byte, 2> m_padding { };
 };
 
 auto main() -> std::int32_t
