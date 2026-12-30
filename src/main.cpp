@@ -43,20 +43,6 @@ private:
     ReasonType m_reason { };
 };
 
-template <typename CharT>
-concept CharType = std::same_as<CharT, char> || std::same_as<CharT, wchar_t>;
-
-template <typename CharT>
-    requires CharType<CharT>
-[[nodiscard]] constexpr auto widen(const char* narrow, const wchar_t* wide) noexcept -> const CharT*
-{
-    if constexpr (std::same_as<CharT, char>) {
-        return narrow;
-    } else {
-        return wide;
-    }
-}
-
 template <typename T>
 concept VkToStringable = requires(T&& value) {
     { vk::to_string(std::forward<T>(value)) } -> std::same_as<std::string>;
