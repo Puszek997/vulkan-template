@@ -59,21 +59,21 @@ template <typename CharT>
 
 template <typename T>
 concept VkToStringable = requires(T&& value) {
-    { vk::to_string(std::forward<T>(value)) } -> std::convertible_to<std::string>;
+    { vk::to_string(std::forward<T>(value)) } -> std::same_as<std::string>;
 };
 
 template <typename T, typename CharT>
-    requires VkToStringable<T> && CharType<CharT>
-struct std::formatter<T, CharT> : public std::formatter<const CharT*, CharT> { // NOLINT(cert-dcl58-cpp, bugprone-std-namespace-modification)
-    // TODO: puszek_997 - add constexpr after P3391R2 is implemented
-    template <typename Out>
-    [[nodiscard]] auto format(
+    requires VkToStringable<T>
+struct fmt::formatter<T, CharT> : fmt::formatter<std::basic_string<CharT>, CharT> {
+    using Context = fmt::basic_format_context<fmt::basic_appender<CharT>, CharT>;
+
+    [[nodiscard]] constexpr auto format(
         const T& value,
-        std::basic_format_context<Out, CharT>& context
-    ) const -> std::basic_format_context<Out, CharT>::iterator
+        Context& context
+    ) const -> Context::iterator
     {
-        return std::formatter<const CharT*, CharT>::format(
-            widen<CharT>(vk::to_string(value).data(), L"vk::to_string()"),
+        return fmt::formatter<std::basic_string<CharT>, CharT>::format(
+            std::ranges::to<std::basic_string<CharT>>(vk::to_string(value)),
             context
         );
     }
