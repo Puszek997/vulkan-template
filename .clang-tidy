@@ -41,3 +41,4 @@ CheckOptions:
   readability-identifier-naming.ConstexprVariableCase: UPPER_CASE
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
   cppcoreguidelines-pro-bounds-avoid-unchecked-container-access.ExcludeClasses: "::std::map;::std::unordered_map;::std::flat_map;::std::vector"
+  readability-identifier-length.IgnoredVariableNames: "^[_]$"
