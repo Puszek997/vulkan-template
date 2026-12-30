@@ -990,7 +990,6 @@ private:
             .transform_error(ApplicationError::to_error());
     }
 
-    // TODO: puszek_997 - fix this function
     [[nodiscard]] auto draw_frame() noexcept -> std::expected<void, ApplicationError>
     {
         if (vk::Result result {
@@ -1004,8 +1003,7 @@ private:
             return std::expected<void, ApplicationError> { std::unexpect, result };
         }
 
-        // czy to jets ok?
-        auto [acquire_next_image_result, image_index] {
+        const auto& [acquire_next_image_result, image_index] {
             m_swapchain.acquireNextImage(
                 std::numeric_limits<std::uint64_t>::max(),
                 m_present_complete_semaphores[m_frame_index],
@@ -1022,42 +1020,79 @@ private:
         }
 
         static constexpr vk::CommandBufferResetFlags COMMAND_BUFFER_RESET_FLAGS { };
+        const std::array<vk::SemaphoreSubmitInfo, 1> wait_semaphore_submit_infos {
+            {
+                {
+                    .semaphore = *m_present_complete_semaphores[m_frame_index],
+                    .value = 0,
+                    .stageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+                    .deviceIndex = 0,
+                },
+            },
+        };
+        const std::array<vk::CommandBufferSubmitInfo, 1> command_buffer_infos {
+            {
+                {
+                    .commandBuffer = *m_command_buffers[m_frame_index],
+                    .deviceMask = 0,
+                },
+            },
+        };
+        const std::array<vk::SemaphoreSubmitInfo, 1> signal_semaphore_submit_infos {
+            {
+                {
+                    .semaphore = *m_render_finished_semaphores[image_index],
+                    .value = 0,
+                    .stageMask = vk::PipelineStageFlagBits2::eAllCommands,
+                    .deviceIndex = 0,
+                },
+            },
+        };
+        const vk::SubmitInfo2 submit_info2 {
+            .waitSemaphoreInfoCount = static_cast<std::uint32_t>(wait_semaphore_submit_infos.size()),
+            .pWaitSemaphoreInfos = wait_semaphore_submit_infos.data(),
+            .commandBufferInfoCount = static_cast<std::uint32_t>(command_buffer_infos.size()),
+            .pCommandBufferInfos = command_buffer_infos.data(),
+            .signalSemaphoreInfoCount = static_cast<std::uint32_t>(signal_semaphore_submit_infos.size()),
+            .pSignalSemaphoreInfos = signal_semaphore_submit_infos.data(),
+        };
+
+        const vk::PresentInfoKHR present_info_khr {
+            .waitSemaphoreCount = 1,
+            .pWaitSemaphores = &*m_render_finished_semaphores[image_index],
+            .swapchainCount = 1,
+            .pSwapchains = &*m_swapchain,
+            .pImageIndices = &image_index,
+        };
 
         return m_device
             .resetFences(*m_in_flight_fences[m_frame_index])
             .and_then(std::bind_front<&vk::raii::CommandBuffer::reset>(&m_command_buffers[m_frame_index], COMMAND_BUFFER_RESET_FLAGS))
-            .transform_error(ApplicationError::to_error())
             .and_then(std::bind_front<&Application::record_command_buffer>(this, image_index))
-            .and_then([this, &image_index] [[nodiscard]] noexcept -> std::expected<void, ApplicationError> {
-                const vk::PipelineStageFlags wait_destination_stage_mask { vk::PipelineStageFlagBits::eColorAttachmentOutput };
-                const vk::SubmitInfo submit_info {
-                    .waitSemaphoreCount = 1,
-                    .pWaitSemaphores = &*m_present_complete_semaphore,
-                    .pWaitDstStageMask = &wait_destination_stage_mask,
-                    .commandBufferCount = 1,
-                    .pCommandBuffers = &*m_command_buffers.at(0),
-                    .signalSemaphoreCount = 1,
-                    .pSignalSemaphores = &*m_render_finished_semaphore,
-                };
+            .and_then(std::bind_front<&vk::raii::Queue::submit2>(&m_queue, submit_info2, *m_in_flight_fences[m_frame_index]))
+            .transform_error(ApplicationError::to_error())
+            .and_then([this, &present_info_khr] [[nodiscard]] noexcept -> std::expected<void, ApplicationError> {
+                const vk::Result result { m_queue.presentKHR(present_info_khr) };
 
-                // TODO: puszek_997 - zrob na submit2
-                return m_queue
-                    .submit(submit_info, m_draw_fence)
-                    .transform([this, &image_index_top_level] noexcept -> void {
-                        const vk::PresentInfoKHR present_info_khr {
-                            .waitSemaphoreCount = 1,
-                            .pWaitSemaphores = &*m_render_finished_semaphore,
-                            .swapchainCount = 1,
-                            .pSwapchains = &*m_swap_chain,
-                            .pImageIndices = &image_index_top_level,
-                        };
+                if (
+                    result == vk::Result::eSuboptimalKHR
+                    || result == vk::Result::eErrorOutOfDateKHR
+                    || (result == vk::Result::eSuccess && m_framebuffer_resized)
+                ) {
+                    m_framebuffer_resized = false;
+                    return recreate_swapchain();
+                }
 
-                        if (m_queue.presentKHR(present_info_khr) == vk::Result::eSuboptimalKHR) {
-                            std::println("vk::Queue::presentKHR returned vk::Result::eSuboptimalKHR!");
-                        }
-                    })
-                    .transform_error(ApplicationError::to_error());
+                if (result == vk::Result::eSuccess) {
+                    return std::expected<void, ApplicationError> { std::in_place };
+                }
+
+                return std::expected<void, ApplicationError> { std::unexpect, result };
+            })
+            .transform([this] noexcept -> void {
+                m_frame_index = (m_frame_index + 1) % MAX_FRAMES_IN_FLIGHT;
             });
+    }
     }
 
     GLFWwindow* m_window { nullptr };
