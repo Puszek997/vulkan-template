@@ -260,7 +260,9 @@ private:
     [[nodiscard]] auto create_surface() noexcept -> std::expected<void, ApplicationError>
     {
         VkSurfaceKHR surface { nullptr };
-        if (vk::Result result { glfwCreateWindowSurface(*m_instance, m_window, nullptr, &surface) };
+        if (vk::Result result {
+                glfwCreateWindowSurface(*m_instance, m_window, nullptr, &surface),
+            };
             result != vk::Result::eSuccess) {
             return std::expected<void, ApplicationError> { std::unexpect, result };
         }
@@ -799,7 +801,9 @@ private:
                         .createSemaphore(SEMAPHORE_CREATE_INFO_RENDER_FINISHED_SEMAPHORE)
                         .transform([this](vk::raii::Semaphore&& semaphore) noexcept -> void {
                             m_render_finished_semaphores.emplace_back(std::move(semaphore));
-                        }) };
+                        })
+                        .transform_error(ApplicationError::to_error()),
+                };
                 !result.has_value()
             ) {
                 return result;
@@ -814,7 +818,9 @@ private:
                         .createSemaphore(SEMAPHORE_CREATE_INFO_PRESENT_COMPLETE_SEMAPHORE)
                         .transform([this](vk::raii::Semaphore&& semaphore) noexcept -> void {
                             m_present_complete_semaphores.emplace_back(std::move(semaphore));
-                        }) };
+                        })
+                        .transform_error(ApplicationError::to_error()),
+                };
                 !result.has_value()
             ) {
                 return result;
@@ -829,7 +835,9 @@ private:
                         .createFence(FENCE_CREATE_INFO)
                         .transform([this](vk::raii::Fence&& fence) noexcept -> void {
                             m_in_flight_fences.emplace_back(std::move(fence));
-                        }) };
+                        })
+                        .transform_error(ApplicationError::to_error()),
+                };
                 !result.has_value()
             ) {
                 return result;
