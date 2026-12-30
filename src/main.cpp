@@ -347,7 +347,7 @@ private:
                 ) noexcept -> std::expected<void, ApplicationError> {
                     for (const vk::raii::PhysicalDevice& physical_device : physical_devices) {
                         for (
-                            const auto&& [index, queue_family_properties2] :
+                            const auto [index, queue_family_properties2] :
                             physical_device.getQueueFamilyProperties2()
                                 | std::views::as_const
                                 | std::views::enumerate
@@ -1003,7 +1003,7 @@ private:
             return std::expected<void, ApplicationError> { std::unexpect, result };
         }
 
-        const auto& [acquire_next_image_result, image_index] {
+        const auto [acquire_next_image_result, image_index] {
             m_swapchain.acquireNextImage(
                 std::numeric_limits<std::uint64_t>::max(),
                 m_present_complete_semaphores[m_frame_index],
