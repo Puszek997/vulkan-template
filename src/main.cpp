@@ -48,8 +48,13 @@ concept VkToStringable = requires(T&& value) {
     { vk::to_string(std::forward<T>(value)) } -> std::same_as<std::string>;
 };
 
+template <typename CharT>
+concept FmtCodeUnit = requires(const CharT* str) {
+    { fmt::format(str) } -> std::same_as<std::basic_string<CharT>>;
+};
+
 template <typename T, typename CharT>
-    requires VkToStringable<T>
+    requires VkToStringable<T> && FmtCodeUnit<CharT>
 struct fmt::formatter<T, CharT> : fmt::formatter<std::basic_string<CharT>, CharT> {
     using Context = fmt::basic_format_context<fmt::basic_appender<CharT>, CharT>;
 
