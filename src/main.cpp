@@ -304,7 +304,6 @@ private:
                         && static_cast<bool>(features2.get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering)
                         && static_cast<bool>(features2.get<vk::PhysicalDeviceMaintenance5Features>().maintenance5);
                 })
-                | std::views::as_rvalue
                 | std::ranges::to<std::vector<vk::raii::PhysicalDevice>>()
             )
             .and_then(
