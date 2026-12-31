@@ -594,7 +594,7 @@ private:
     }
 
     template <typename T>
-        requires std::integral<T>
+        requires std::integral<T> && std::same_as<std::remove_cv_t<T>, T> && (!std::same_as<bool, T>)
     [[nodiscard]] static auto read_file(const std::filesystem::path& path) noexcept -> std::expected<std::vector<T>, ApplicationError>
     {
         using Vec = std::vector<T>;
