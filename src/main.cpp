@@ -504,22 +504,22 @@ private:
                 [this] [[nodiscard]] (
                     const vk::SurfaceCapabilities2KHR& surface_capabilities2_khr
                 ) noexcept -> std::expected<SwapchainProperties, vk::Result> {
-                    std::uint32_t min_image_count {
-                        std::ranges::max(static_cast<std::uint32_t>(3), surface_capabilities2_khr.surfaceCapabilities.minImageCount),
-                    };
-                    if (
-                        (0 != surface_capabilities2_khr.surfaceCapabilities.maxImageCount)
-                        && (surface_capabilities2_khr.surfaceCapabilities.maxImageCount < min_image_count)
-                    ) {
-                        min_image_count = surface_capabilities2_khr.surfaceCapabilities.maxImageCount;
-                    }
-
                     return m_physical_device
                         .getSurfacePresentModesKHR(*m_surface)
                         .transform(
-                            [&surface_capabilities2_khr, &min_image_count] [[nodiscard]] (
+                            [&surface_capabilities2_khr] [[nodiscard]] (
                                 const std::vector<vk::PresentModeKHR>& present_modes
                             ) constexpr noexcept -> SwapchainProperties {
+                                std::uint32_t min_image_count {
+                                    std::ranges::max(static_cast<std::uint32_t>(3), surface_capabilities2_khr.surfaceCapabilities.minImageCount),
+                                };
+                                if (
+                                    (0 != surface_capabilities2_khr.surfaceCapabilities.maxImageCount)
+                                    && (surface_capabilities2_khr.surfaceCapabilities.maxImageCount < min_image_count)
+                                ) {
+                                    min_image_count = surface_capabilities2_khr.surfaceCapabilities.maxImageCount;
+                                }
+
                                 return SwapchainProperties {
                                     surface_capabilities2_khr, min_image_count,
                                     std::ranges::contains(present_modes, vk::PresentModeKHR::eMailbox)
