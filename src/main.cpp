@@ -609,18 +609,35 @@ private:
             return std::expected<Vec, ApplicationError> { std::unexpect, Result::eErrorFileOpen };
         }
 
-        const std::ifstream::pos_type filesize_in_bytes { file.tellg() };
+        const std::streamoff filesize_in_bytes { file.tellg() };
         if (filesize_in_bytes == -1) {
             return std::expected<Vec, ApplicationError> { std::unexpect, Result::eErrorFileTellg };
         }
-        Vec buffer(static_cast<std::size_t>(filesize_in_bytes) / sizeof(T));
+
+        if (
+            !std::in_range<std::size_t>(filesize_in_bytes)
+            || !std::in_range<std::streamsize>(filesize_in_bytes)
+            || static_cast<std::size_t>(filesize_in_bytes) % sizeof(T) != 0
+        ) {
+            return std::expected<Vec, ApplicationError> { std::unexpect, Result::eErrorFileSize };
+        }
 
         file.seekg(0, std::ios::beg);
         if (!file.good()) {
             return std::expected<Vec, ApplicationError> { std::unexpect, Result::eErrorFileSeekg };
         }
 
+        const std::size_t element_count { static_cast<std::size_t>(filesize_in_bytes) / sizeof(T) };
+        Vec buffer { };
+        if (buffer.max_size() < element_count) {
+            return std::expected<Vec, ApplicationError> { std::unexpect, Result::eErrorFileSize };
+        }
+        buffer.resize(element_count);
+
         file.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(filesize_in_bytes)); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+        if (!file.good()) {
+            return std::expected<Vec, ApplicationError> { std::unexpect, Result::eErrorFileRead };
+        }
         return std::expected<Vec, ApplicationError> { std::in_place, std::move(buffer) };
     }
 
