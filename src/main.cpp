@@ -93,7 +93,9 @@ public:
         eErrorPhysicalDeviceNoneSuitable,
         eErrorFileOpen,
         eErrorFileTellg,
+        eErrorFileSize,
         eErrorFileSeekg,
+        eErrorFileRead,
     };
 
     using ApplicationError = Error<vk::Result, Result>;
