@@ -75,7 +75,7 @@ template <typename T>
 [[nodiscard]] constexpr auto store_into(T& out) noexcept -> auto
 {
     return [&out]<typename U>
-        requires std::assignable_from<T&, U>
+        requires std::is_assignable_v<T&, U>
     (U&& value) constexpr noexcept( // NOLINT(cppcoreguidelines-missing-std-forward)
         std::is_nothrow_assignable_v<T&, U>
     ) -> void {
